@@ -27,35 +27,34 @@ terminal and exits. No GUI, no daemon.
 
 ## Approach
 
-Query the MDX directly with a cached SQLite index (chosen over full extraction
-to SQLite, which duplicates data, and over a local HTTP daemon, which adds
-moving parts for no single-user benefit).
+Query the MDX directly on every invocation — no cache, no daemon.
 
-- **First run:** scan the MDX's keyword blocks and store
-  `keyword → record-block offsets` in a small SQLite index. Takes seconds,
-  happens once.
-- **Each lookup:** index hit → seek into the MDX → decompress only that record
-  block → HTML → parse → render ANSI.
-- **Index invalidation:** rebuild automatically when the MDX's mtime/size
-  changes.
+**Amended 2026-07-02 during planning:** the original design called for a
+cached SQLite keyword index. Measurement against the real file showed a full
+cold lookup (Python startup + key-section parse + record decompress) takes
+~100 ms for `longman6.mdx` (52,746 keys, MDX v2.0, zlib): the MDX key section
+is cheap to parse, so the index solved a problem that doesn't exist. Dropped
+per YAGNI.
+
+- **Each lookup:** parse the MDX key section in memory → find keyword →
+  seek into the MDX → decompress only that record block → HTML → parse →
+  render ANSI.
 
 ## Components
 
 ```
-dic/
+src/dic/
   cli.py       argument parsing, wiring, exit codes
-  index.py     build/load the SQLite keyword index; suggestions
-  mdx.py       MDX record retrieval (seek + decompress one block)
+  mdx.py       MdxDictionary: key lookup (exact/ci/@@@LINK), record fetch, suggestions
   parse.py     LDOCE6 HTML → structured Entry (senses, defs, examples, IPA)
   render.py    Entry → ANSI terminal output (rich)
 ```
 
-- **Libraries:** `readmdict` (MDX binary format), `beautifulsoup4` (HTML),
-  `rich` (terminal rendering). Offset-based indexing modeled on the
-  `mdict-query` technique. If `readmdict`'s internals prove unsuitable for
-  offset capture, fallback is caching extracted HTML per keyword in the same
-  SQLite file (larger cache, same interface — decision confined to
-  `index.py`/`mdx.py`).
+- **Libraries:** `mdict-utils` (MDX binary format — chosen over `readmdict`,
+  whose package `__init__` hard-exits when the optional LZO C library is
+  absent; mdict-utils bundles a tolerant fork of the same reader plus a
+  per-record fetch helper), `beautifulsoup4` (HTML), `rich` (terminal
+  rendering).
 
 ## Lookup Logic
 
@@ -91,7 +90,6 @@ error (e.g. MDX file missing).
 
 - MDX file missing/unreadable → clear message naming the path and how to set
   `--dict`/`DIC_MDX_PATH`, exit 2.
-- Stale index (mtime/size mismatch) → rebuild transparently with a brief notice.
 - Parser failure on an entry → fall back to generic text extraction, never a
   traceback for the user.
 
@@ -103,10 +101,11 @@ error (e.g. MDX file missing).
 - Unit tests: parser (HTML → Entry) and renderer (Entry → text) against
   fixtures.
 - End-to-end tests against the real MDX (skipped if the file is absent):
-  found word, redirect, case-insensitive hit, not-found suggestions.
+  found word, case-insensitive hit, not-found suggestions. (`@@@LINK`
+  following is unit-tested with a synthetic fixture — LDOCE6 itself stores
+  inflections as full entries, so the real file exercises no redirects.)
 
 ## Packaging
 
 - `pyproject.toml` with a `dic` console-script entry point; installable via
   `pipx install .` / `uv tool install .`.
-- Index cache lives in `~/.cache/dic/` keyed by MDX path hash.
