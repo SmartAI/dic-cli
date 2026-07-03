@@ -31,6 +31,8 @@ needed.
 - **Scriptable**: plain stdout, meaningful exit codes, `--html` escape hatch
 - **Any MDX file**: point it at whatever dictionary you own via a flag or
   environment variable
+- **Editor-ready**: ships with a Neovim plugin — look up the word under your
+  cursor in a floating window (see [Neovim plugin](#neovim-plugin))
 
 ## Install
 
@@ -63,6 +65,51 @@ dic: no entry for 'serendipzzz'; did you mean:
   serendipity
   serene
   ...
+```
+
+## Neovim plugin
+
+This repo doubles as a Neovim plugin (`dic.nvim`): press a key over any word
+and its definition pops up in a floating window next to the cursor.
+
+![dic.nvim showing the entry for "serendipity" in a floating window](assets/nvim-screenshot.svg)
+
+Requires Neovim ≥ 0.10 and the `dic` CLI on your `$PATH`
+(see [Install](#install) above). With [lazy.nvim](https://github.com/folke/lazy.nvim):
+
+```lua
+{
+  "SmartAI/dic-cli",
+  cmd = "Dic",
+  keys = {
+    {
+      "<leader>k",
+      function() require("dic").lookup() end,
+      mode = { "n", "v" },
+      desc = "Dictionary lookup",
+    },
+  },
+}
+```
+
+- the shortcut (or `:Dic`) looks up the word under the cursor; in visual mode
+  it looks up the selection, so phrases work too
+- `:Dic <word>` looks up an arbitrary word
+- the float closes on cursor move, `q`, or `<Esc>`; press the shortcut again
+  to focus it and scroll long entries
+- not-found lookups show dic's "did you mean" suggestions in the float
+
+Everything is optional, but the defaults can be tweaked via `setup()` (or
+lazy.nvim's `opts`):
+
+```lua
+require("dic").setup({
+  cmd = "dic",           -- or { "dic", "--dict", "/path/to/other.mdx" }
+  max_width = 80,        -- float width cap, in columns
+  max_height = 0.6,      -- float height cap, as a fraction of the screen
+  border = "rounded",
+  keymap = "<leader>k",  -- alternative to the lazy.nvim `keys` spec above
+})
 ```
 
 **Exit codes**: `0` found · `1` not found (suggestions on stderr) · `2`
