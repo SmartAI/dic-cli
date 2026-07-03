@@ -1,14 +1,23 @@
 from pathlib import Path
 
+import pytest
+
 from dic.parse import Entry, parse_entries
 
 FIXTURES = Path(__file__).parent / "fixtures"
+
+needs_fixtures = pytest.mark.skipif(
+    not (FIXTURES / "serendipity.html").exists(),
+    reason="LDOCE6 fixtures not present (copyrighted content, not distributed; "
+    "see tests/fixtures/README.md)",
+)
 
 
 def load(name):
     return (FIXTURES / name).read_text()
 
 
+@needs_fixtures
 class TestSerendipity:
     def test_single_entry_head(self):
         (entry,) = parse_entries(load("serendipity.html"))
@@ -23,6 +32,7 @@ class TestSerendipity:
         assert "discoveries are made by accident" in entry.senses[0].definition
 
 
+@needs_fixtures
 class TestBank:
     def test_two_top_level_entries(self):
         entries = parse_entries(load("bank.html"))

@@ -1,4 +1,6 @@
 .venv/
+# LDOCE6 entry HTML is copyrighted (Pearson) — kept locally, never committed
+tests/fixtures/*.html
 __pycache__/
 *.egg-info/
 dist/
